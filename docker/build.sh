@@ -99,7 +99,7 @@ export -f build_jre
 
 for JRE in $JRES; do
   # Use the Liberica API to get all of the releases for the major version
-  curl "https://api.bell-sw.com/v1/liberica/releases?version-feature=$JRE&bitness=64&os=linux&arch=x86&arch=arm&package-type=tar.gz&bundle-type=jre" 2> /dev/null | jq -r 'group_by(.version)[] | [sort_by(.architecture)[]] | [.[0].downloadUrl, .[0].sha1, .[1].downloadUrl, .[1].sha1, .[0].version, .[0].latest, .[0].latestInFeatureVersion] | @tsv' | parallel -j 4 "build_jre $JRE $BUILD_BASE {}"
+  curl "https://api.bell-sw.com/v1/liberica/releases?version-feature=$JRE&bitness=64&os=linux&arch=x86&arch=arm&package-type=tar.gz&bundle-type=jre" 2> /dev/null | jq -r '(map(select(.latestInFeatureVersion)) | max_by(.version | [splits("[.+]") | tonumber]) | .version) as $newest | group_by(.version)[] | [sort_by(.architecture)[]] | [.[0].downloadUrl, .[0].sha1, .[1].downloadUrl, .[1].sha1, .[0].version, .[0].latest, .[0].version == $newest] | @tsv' | parallel -j 4 "build_jre $JRE $BUILD_BASE {}"
 done
 
 popd
