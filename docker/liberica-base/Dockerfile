@@ -33,7 +33,7 @@ RUN ln -s /lib /lib64 \
   &&   for pkg in $OPT_PKGS ; do apk --no-cache add $pkg ; done \
   &&   ${GLIBC_PREFIX}/sbin/ldconfig \
   &&   echo 'hosts: files mdns4_minimal [NOTFOUND=return] dns mdns4' > /etc/nsswitch.conf \
-  &&   apk upgrade --update --no-cache libcrypto3 libssl3 \
+  &&   apk upgrade --no-cache \
   &&   apk add --no-cache jattach \
   &&   apk add --no-cache tini libstdc++
 

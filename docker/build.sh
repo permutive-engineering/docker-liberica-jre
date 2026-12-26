@@ -11,16 +11,18 @@ docker tag $ALPINE_IMAGE alpine-base
 
 # Work out if the base image need a rebuild
 # Using the --cache-from argument was tried, but due to the nature of the docker build itself
-# this failed. So instead we check to see if the Alpine base image SHA has changed
+# this failed. So instead we check to see if the Alpine base image SHA or its available package upgrades have changed
 
 
 BUILD_BASE=true
-BASE_SHA=$(docker images $ALPINE_IMAGE --no-trunc --format "{{.ID}}")
+ALPINE_ID=$(docker images $ALPINE_IMAGE --no-trunc --format "{{.ID}}")
+ALPINE_UPGRADES=$(docker run --rm $ALPINE_IMAGE sh -c "apk upgrade --simulate --no-cache && apk add --simulate --no-cache jattach tini libstdc++")
+BASE_SHA=$(echo "$ALPINE_ID $ALPINE_UPGRADES" | sha256sum | cut -d ' ' -f 1)
 BASE_SHA_FILE=/tmp/docker-builds/alpine-sha
 mkdir -p /tmp/docker-builds
 if [[ -f $BASE_SHA_FILE ]]; then
   if [[ $(cat $BASE_SHA_FILE | xargs) == $BASE_SHA ]]; then
-    echo "Alpine image sha matches cache, not building base"
+    echo "Alpine image and packages match cache, not building base"
     BUILD_BASE=false
   fi
 fi
@@ -99,7 +101,7 @@ export -f build_jre
 
 for JRE in $JRES; do
   # Use the Liberica API to get all of the releases for the major version
-  curl "https://api.bell-sw.com/v1/liberica/releases?version-feature=$JRE&bitness=64&os=linux&arch=x86&arch=arm&package-type=tar.gz&bundle-type=jre" 2> /dev/null | jq -r 'group_by(.version)[] | [sort_by(.architecture)[]] | [.[0].downloadUrl, .[0].sha1, .[1].downloadUrl, .[1].sha1, .[0].version, .[0].latest, .[0].latestInFeatureVersion] | @tsv' | parallel -j 4 "build_jre $JRE $BUILD_BASE {}"
+  curl "https://api.bell-sw.com/v1/liberica/releases?version-feature=$JRE&bitness=64&os=linux&arch=x86&arch=arm&package-type=tar.gz&bundle-type=jre" 2> /dev/null | jq -r '(map(select(.latestInFeatureVersion)) | max_by(.version | [splits("[.+]") | tonumber]) | .version) as $newest | group_by(.version)[] | [sort_by(.architecture)[]] | [.[0].downloadUrl, .[0].sha1, .[1].downloadUrl, .[1].sha1, .[0].version, .[0].latest, .[0].version == $newest] | @tsv' | parallel -j 4 "build_jre $JRE $BUILD_BASE {}"
 done
 
 popd
