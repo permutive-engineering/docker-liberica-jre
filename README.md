@@ -4,7 +4,7 @@
 
 Provides base Java Docker images using Alpine, [Liberica] an glibc.
 
-Builds run daily, but updates to images are only pushed if Apline or the JVM is updated.
+Builds run daily, but updates to images are only pushed if Alpine, one of its packages or the JVM is updated.
 
 This repository is derived from the images defined in the
 [Liberica public repo](https://github.com/bell-sw/Liberica) licenced under GPL 2.0.

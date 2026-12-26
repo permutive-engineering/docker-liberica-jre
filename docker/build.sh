@@ -11,16 +11,18 @@ docker tag $ALPINE_IMAGE alpine-base
 
 # Work out if the base image need a rebuild
 # Using the --cache-from argument was tried, but due to the nature of the docker build itself
-# this failed. So instead we check to see if the Alpine base image SHA has changed
+# this failed. So instead we check to see if the Alpine base image SHA or its available package upgrades have changed
 
 
 BUILD_BASE=true
-BASE_SHA=$(docker images $ALPINE_IMAGE --no-trunc --format "{{.ID}}")
+ALPINE_ID=$(docker images $ALPINE_IMAGE --no-trunc --format "{{.ID}}")
+ALPINE_UPGRADES=$(docker run --rm $ALPINE_IMAGE sh -c "apk upgrade --simulate --no-cache && apk add --simulate --no-cache jattach tini libstdc++")
+BASE_SHA=$(echo "$ALPINE_ID $ALPINE_UPGRADES" | sha256sum | cut -d ' ' -f 1)
 BASE_SHA_FILE=/tmp/docker-builds/alpine-sha
 mkdir -p /tmp/docker-builds
 if [[ -f $BASE_SHA_FILE ]]; then
   if [[ $(cat $BASE_SHA_FILE | xargs) == $BASE_SHA ]]; then
-    echo "Alpine image sha matches cache, not building base"
+    echo "Alpine image and packages match cache, not building base"
     BUILD_BASE=false
   fi
 fi
